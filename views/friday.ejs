@@ -1,0 +1,23 @@
+<%- include('partials/header') %>
+
+
+
+<h1>Day Check</h1>
+<p><%= formattedDate %> &mdash; <strong><%= dayName %></strong></p>
+
+<% if (isFriday) { %>
+  <p><strong>It's Friday!</strong></p>
+<% } else { %>
+  <%
+    const daysUntilFriday = (5 - date.getDay() + 7) % 7 || 7;
+  %>
+  <p>Not Friday yet. <%= daysUntilFriday %> more day<%= daysUntilFriday === 1 ? '' : 's' %> to go.</p>
+<% } %>
+
+<form class="d-flex gap-2 mt-3" action="/friday" method="GET" style="max-width:300px">
+  <input type="date" name="date" class="form-control form-control-sm"
+         value="<%= date.toISOString().slice(0,10) %>" />
+  <button class="btn btn-sm btn-secondary">Check</button>
+</form>
+
+<%- include('partials/footer') %>

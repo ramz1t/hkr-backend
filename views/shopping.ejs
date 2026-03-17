@@ -1,0 +1,859 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Shopping Lists</title>
+    <link rel="stylesheet" href="/shopping.css" />
+  </head>
+  <body>
+    <!-- ═══ AUTH SCREEN ════════════════════════════════════ -->
+    <div id="auth-screen">
+      <div class="auth-card">
+        <h1>🛒 Shopping Lists</h1>
+
+        <div class="auth-tabs">
+          <button class="auth-tab active" data-tab="login">Sign In</button>
+          <button class="auth-tab" data-tab="register">Register</button>
+        </div>
+
+        <!-- Login -->
+        <form id="login-form" class="auth-form">
+          <input
+            id="login-username"
+            type="text"
+            placeholder="Username"
+            autocomplete="username"
+            required
+          />
+          <input
+            id="login-password"
+            type="password"
+            placeholder="Password"
+            autocomplete="current-password"
+            required
+          />
+          <button type="submit">Sign In</button>
+          <div class="auth-error" id="login-error"></div>
+        </form>
+
+        <!-- Register (hidden) -->
+        <form id="register-form" class="auth-form" style="display: none">
+          <input
+            id="reg-username"
+            type="text"
+            placeholder="Username (min. 3 characters)"
+            autocomplete="username"
+            required
+          />
+          <input
+            id="reg-password"
+            type="password"
+            placeholder="Password (min. 6 characters)"
+            autocomplete="new-password"
+            required
+          />
+          <button type="submit">Create Account</button>
+          <div class="auth-error" id="register-error"></div>
+        </form>
+      </div>
+    </div>
+
+    <!-- ═══ MAIN APP ═══════════════════════════════════════ -->
+    <div id="app" style="display: none">
+      <!-- Sidebar -->
+      <aside id="sidebar">
+        <div id="sidebar-header">
+          <h1>🛒 Shopping</h1>
+          <div id="sidebar-user">
+            <span id="sidebar-username"></span>
+            <button id="btn-logout">Log out</button>
+          </div>
+        </div>
+
+        <button id="btn-new-list">
+          <svg
+            width="16"
+            height="16"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.5"
+            viewBox="0 0 24 24"
+          >
+            <path d="M12 5v14M5 12h14" />
+          </svg>
+          New List
+        </button>
+
+        <div id="lists-container"></div>
+      </aside>
+
+      <!-- Main content -->
+      <main id="main">
+        <!-- Empty state -->
+        <div id="empty-state">
+          <svg
+            width="80"
+            height="80"
+            fill="none"
+            stroke="#bbb"
+            stroke-width="1.5"
+            viewBox="0 0 24 24"
+          >
+            <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z" />
+            <line x1="3" y1="6" x2="21" y2="6" />
+            <path d="M16 10a4 4 0 0 1-8 0" />
+          </svg>
+          <h2>Select a list</h2>
+          <p>Or create a new one using the button on the left</p>
+        </div>
+
+        <!-- List detail view -->
+        <div
+          id="list-view"
+          style="
+            display: none;
+            flex: 1;
+            flex-direction: column;
+            overflow: hidden;
+          "
+        >
+          <div id="list-header">
+            <div id="list-title-wrap">
+              <input
+                id="list-title"
+                type="text"
+                maxlength="60"
+                placeholder="List name…"
+              />
+              <div id="list-subtitle"></div>
+            </div>
+            <button id="btn-clear-done">
+              <svg
+                width="14"
+                height="14"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                viewBox="0 0 24 24"
+              >
+                <polyline points="20 6 9 17 4 12" />
+              </svg>
+              Remove bought
+            </button>
+          </div>
+
+          <div id="progress-bar-wrap">
+            <div id="progress-bar" style="width: 0%"></div>
+          </div>
+
+          <div id="add-item-bar">
+            <form id="add-item-form">
+              <input
+                id="new-item-input"
+                type="text"
+                placeholder="Add item…"
+                maxlength="100"
+                autocomplete="off"
+              />
+              <input
+                id="new-item-qty"
+                type="text"
+                placeholder="Qty"
+                maxlength="20"
+                autocomplete="off"
+              />
+              <button type="submit" id="btn-add-item">
+                <svg
+                  width="14"
+                  height="14"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2.5"
+                  viewBox="0 0 24 24"
+                >
+                  <path d="M12 5v14M5 12h14" />
+                </svg>
+                Add
+              </button>
+            </form>
+          </div>
+
+          <div id="items-container">
+            <ul id="items-list"></ul>
+          </div>
+        </div>
+      </main>
+    </div>
+
+    <!-- ═══ MODAL ═══════════════════════════════════════════ -->
+    <div id="modal-overlay">
+      <div id="modal">
+        <h2>New Shopping List</h2>
+        <input
+          id="modal-input"
+          type="text"
+          placeholder="List name…"
+          maxlength="60"
+        />
+        <div class="modal-emoji-row" id="emoji-row"></div>
+        <div class="modal-actions">
+          <button class="btn-cancel" id="btn-modal-cancel">Cancel</button>
+          <button class="btn-confirm" id="btn-modal-confirm">Create</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══ TOAST ════════════════════════════════════════════ -->
+    <div id="toast"></div>
+
+    <script>
+      // ══════════════════════════════════════════════════════════
+      // API LAYER
+      // ══════════════════════════════════════════════════════════
+      const API = {
+        base: "/api",
+
+        _token() {
+          return localStorage.getItem("jwt_token");
+        },
+
+        _headers() {
+          const h = { "Content-Type": "application/json" };
+          const t = this._token();
+          if (t) h["Authorization"] = `Bearer ${t}`;
+          return h;
+        },
+
+        async _request(method, path, body) {
+          const res = await fetch(this.base + path, {
+            method,
+            headers: this._headers(),
+            body: body !== undefined ? JSON.stringify(body) : undefined,
+          });
+
+          if (res.status === 204) return null;
+
+          const data = await res.json();
+          if (!res.ok) {
+            const err = new Error(data.error || "Request failed");
+            err.status = res.status;
+            throw err;
+          }
+          return data;
+        },
+
+        get(path) {
+          return this._request("GET", path);
+        },
+        post(path, body) {
+          return this._request("POST", path, body);
+        },
+        put(path, body) {
+          return this._request("PUT", path, body);
+        },
+        delete(path) {
+          return this._request("DELETE", path);
+        },
+      };
+
+      // ══════════════════════════════════════════════════════════
+      // STATE
+      // ══════════════════════════════════════════════════════════
+      const state = {
+        user: null,
+        lists: [],
+        activeListId: null,
+        activeItems: [],
+      };
+
+      // ══════════════════════════════════════════════════════════
+      // DOM REFS
+      // ══════════════════════════════════════════════════════════
+      const $authScreen = document.getElementById("auth-screen");
+      const $app = document.getElementById("app");
+      const $listsContainer = document.getElementById("lists-container");
+      const $emptyState = document.getElementById("empty-state");
+      const $listView = document.getElementById("list-view");
+      const $listTitle = document.getElementById("list-title");
+      const $subtitle = document.getElementById("list-subtitle");
+      const $itemsList = document.getElementById("items-list");
+      const $progressBar = document.getElementById("progress-bar");
+      const $newInput = document.getElementById("new-item-input");
+      const $newQty = document.getElementById("new-item-qty");
+      const $overlay = document.getElementById("modal-overlay");
+      const $modalInput = document.getElementById("modal-input");
+      const $emojiRow = document.getElementById("emoji-row");
+      const $toast = document.getElementById("toast");
+      const $username = document.getElementById("sidebar-username");
+
+      // ══════════════════════════════════════════════════════════
+      // TOAST
+      // ══════════════════════════════════════════════════════════
+      let _toastTimer;
+      function showToast(msg) {
+        $toast.textContent = msg;
+        $toast.classList.add("show");
+        clearTimeout(_toastTimer);
+        _toastTimer = setTimeout(() => $toast.classList.remove("show"), 2600);
+      }
+
+      // ══════════════════════════════════════════════════════════
+      // AUTH
+      // ══════════════════════════════════════════════════════════
+      function showAuth() {
+        $app.style.display = "none";
+        $authScreen.style.display = "flex";
+      }
+
+      function showApp() {
+        $authScreen.style.display = "none";
+        $app.style.display = "flex";
+        $username.textContent = state.user.username;
+      }
+
+      async function init() {
+        const token = localStorage.getItem("jwt_token");
+        if (token) {
+          try {
+            const { user } = await API.get("/auth/me");
+            state.user = user;
+            showApp();
+            await loadLists();
+          } catch {
+            localStorage.removeItem("jwt_token");
+            showAuth();
+          }
+        } else {
+          showAuth();
+        }
+      }
+
+      // Auth tabs
+      document.querySelectorAll(".auth-tab").forEach((tab) => {
+        tab.addEventListener("click", () => {
+          document
+            .querySelectorAll(".auth-tab")
+            .forEach((t) => t.classList.remove("active"));
+          tab.classList.add("active");
+          const which = tab.dataset.tab;
+          document.getElementById("login-form").style.display =
+            which === "login" ? "flex" : "none";
+          document.getElementById("register-form").style.display =
+            which === "register" ? "flex" : "none";
+          document.getElementById("login-error").textContent = "";
+          document.getElementById("register-error").textContent = "";
+        });
+      });
+
+      document
+        .getElementById("login-form")
+        .addEventListener("submit", async (e) => {
+          e.preventDefault();
+          const btn = e.target.querySelector("button[type=submit]");
+          const errEl = document.getElementById("login-error");
+          const username = document
+            .getElementById("login-username")
+            .value.trim();
+          const password = document.getElementById("login-password").value;
+          errEl.textContent = "";
+          btn.disabled = true;
+          btn.innerHTML = '<span class="spinner"></span>';
+          try {
+            const { user, token } = await API.post("/auth/login", {
+              username,
+              password,
+            });
+            localStorage.setItem("jwt_token", token);
+            state.user = user;
+            showApp();
+            await loadLists();
+          } catch (err) {
+            errEl.textContent = err.message;
+          } finally {
+            btn.disabled = false;
+            btn.textContent = "Sign In";
+          }
+        });
+
+      document
+        .getElementById("register-form")
+        .addEventListener("submit", async (e) => {
+          e.preventDefault();
+          const btn = e.target.querySelector("button[type=submit]");
+          const errEl = document.getElementById("register-error");
+          const username = document.getElementById("reg-username").value.trim();
+          const password = document.getElementById("reg-password").value;
+          errEl.textContent = "";
+          btn.disabled = true;
+          btn.innerHTML = '<span class="spinner"></span>';
+          try {
+            const { user, token } = await API.post("/auth/register", {
+              username,
+              password,
+            });
+            localStorage.setItem("jwt_token", token);
+            state.user = user;
+            showApp();
+            await loadLists();
+          } catch (err) {
+            errEl.textContent = err.message;
+          } finally {
+            btn.disabled = false;
+            btn.textContent = "Create Account";
+          }
+        });
+
+      document.getElementById("btn-logout").addEventListener("click", () => {
+        localStorage.removeItem("jwt_token");
+        state.user = null;
+        state.lists = [];
+        state.activeListId = null;
+        state.activeItems = [];
+        $listView.style.display = "none";
+        $emptyState.style.display = "flex";
+        showAuth();
+      });
+
+      // ══════════════════════════════════════════════════════════
+      // LOAD LISTS
+      // ══════════════════════════════════════════════════════════
+      async function loadLists() {
+        try {
+          state.lists = await API.get("/lists");
+          renderSidebar();
+          if (state.lists.length > 0) {
+            await selectList(state.lists[0].id);
+          }
+        } catch (err) {
+          if (err.status === 401) {
+            logout();
+          } else showToast("Failed to load lists");
+        }
+      }
+
+      // ══════════════════════════════════════════════════════════
+      // SIDEBAR
+      // ══════════════════════════════════════════════════════════
+      function renderSidebar() {
+        $listsContainer.innerHTML = "";
+        if (state.lists.length === 0) {
+          $listsContainer.innerHTML =
+            '<p style="color:rgba(255,255,255,0.3);font-size:.8rem;padding:12px 14px;">No lists yet</p>';
+          return;
+        }
+        state.lists.forEach((list) => {
+          const el = document.createElement("div");
+          el.className =
+            "list-item" + (list.id === state.activeListId ? " active" : "");
+          el.dataset.id = list.id;
+
+          const countLabel =
+            list.total === 0 ? "Empty" : `${list.done} / ${list.total} bought`;
+
+          el.innerHTML = `
+      <div class="list-icon">${esc(list.emoji)}</div>
+      <div class="list-meta">
+        <div class="list-name">${esc(list.name)}</div>
+        <div class="list-count">${esc(countLabel)}</div>
+      </div>
+      <button class="btn-delete-list" title="Delete list">
+        <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <polyline points="3 6 5 6 21 6"/>
+          <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>
+          <path d="M10 11v6M14 11v6M9 6V4h6v2"/>
+        </svg>
+      </button>`;
+
+          el.addEventListener("click", () => selectList(list.id));
+          el.querySelector(".btn-delete-list").addEventListener(
+            "click",
+            (e) => {
+              e.stopPropagation();
+              deleteList(list.id);
+            },
+          );
+          $listsContainer.appendChild(el);
+        });
+      }
+
+      // ══════════════════════════════════════════════════════════
+      // SELECT LIST
+      // ══════════════════════════════════════════════════════════
+      async function selectList(id) {
+        state.activeListId = id;
+        renderSidebar();
+
+        const list = state.lists.find((l) => l.id === id);
+        if (!list) return;
+
+        $emptyState.style.display = "none";
+        $listView.style.display = "flex";
+
+        $listTitle.value = list.name;
+        await loadItems(id);
+      }
+
+      // ══════════════════════════════════════════════════════════
+      // LIST TITLE EDIT (debounced)
+      // ══════════════════════════════════════════════════════════
+      const debouncedSaveTitle = debounce(async (listId, name) => {
+        try {
+          const updated = await API.put(`/lists/${listId}`, { name });
+          const idx = state.lists.findIndex((l) => l.id === listId);
+          if (idx !== -1) state.lists[idx].name = updated.name;
+          const el = $listsContainer.querySelector(
+            `[data-id="${listId}"] .list-name`,
+          );
+          if (el) el.textContent = updated.name;
+        } catch {
+          /* silently ignore */
+        }
+      }, 600);
+
+      $listTitle.addEventListener("input", () => {
+        if (!state.activeListId) return;
+        debouncedSaveTitle(state.activeListId, $listTitle.value);
+      });
+
+      // ══════════════════════════════════════════════════════════
+      // DELETE LIST
+      // ══════════════════════════════════════════════════════════
+      async function deleteList(id) {
+        const list = state.lists.find((l) => l.id === id);
+        try {
+          await API.delete(`/lists/${id}`);
+          state.lists = state.lists.filter((l) => l.id !== id);
+          if (state.activeListId === id) {
+            state.activeListId = null;
+            if (state.lists.length > 0) {
+              await selectList(state.lists[0].id);
+            } else {
+              $listView.style.display = "none";
+              $emptyState.style.display = "flex";
+            }
+          }
+          renderSidebar();
+          showToast(`List "${list?.name ?? ""}" deleted`);
+        } catch {
+          showToast("Failed to delete list");
+        }
+      }
+
+      // ══════════════════════════════════════════════════════════
+      // LOAD ITEMS
+      // ══════════════════════════════════════════════════════════
+      async function loadItems(listId) {
+        try {
+          state.activeItems = await API.get(`/lists/${listId}/items`);
+          renderItems();
+        } catch {
+          showToast("Failed to load items");
+        }
+      }
+
+      // ══════════════════════════════════════════════════════════
+      // RENDER ITEMS
+      // ══════════════════════════════════════════════════════════
+      function renderItems() {
+        $itemsList.innerHTML = "";
+        const unchecked = state.activeItems.filter((i) => !i.checked);
+        const checked = state.activeItems.filter((i) => i.checked);
+
+        if (unchecked.length > 0) {
+          appendSectionLabel("To buy");
+          unchecked.forEach((item) =>
+            $itemsList.appendChild(buildItemEl(item)),
+          );
+        }
+        if (checked.length > 0) {
+          appendSectionLabel("Bought");
+          checked.forEach((item) => $itemsList.appendChild(buildItemEl(item)));
+        }
+
+        updateProgress();
+        updateSubtitle();
+        updateSidebarCount();
+      }
+
+      function appendSectionLabel(text) {
+        const li = document.createElement("li");
+        li.className = "items-section-label";
+        li.textContent = text;
+        $itemsList.appendChild(li);
+      }
+
+      function buildItemEl(item) {
+        const li = document.createElement("li");
+        li.className = "shopping-item" + (item.checked ? " checked" : "");
+        li.dataset.id = item.id;
+        li.innerHTML = `
+    <div class="item-check" role="checkbox" aria-checked="${item.checked}">
+      <svg width="12" height="12" fill="none" stroke="#fff" stroke-width="3" viewBox="0 0 24 24">
+        <polyline points="20 6 9 17 4 12"/>
+      </svg>
+    </div>
+    <div class="item-body">
+      <div class="item-name">${esc(item.name)}</div>
+      ${item.qty ? `<div class="item-qty">${esc(item.qty)}</div>` : ""}
+    </div>
+    <button class="btn-delete-item" title="Delete">
+      <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+      </svg>
+    </button>`;
+
+        li.querySelector(".item-check").addEventListener("click", () =>
+          toggleItem(item.id, li),
+        );
+        li.querySelector(".btn-delete-item").addEventListener("click", () =>
+          removeItem(item.id, li),
+        );
+        return li;
+      }
+
+      // ══════════════════════════════════════════════════════════
+      // TOGGLE ITEM
+      // ══════════════════════════════════════════════════════════
+      async function toggleItem(id, li) {
+        const item = state.activeItems.find((i) => i.id === id);
+        if (!item) return;
+
+        // Optimistic update
+        item.checked = !item.checked;
+        renderItems();
+
+        try {
+          const updated = await API.put(
+            `/lists/${state.activeListId}/items/${id}`,
+            { checked: item.checked },
+          );
+          // Sync with server truth
+          item.checked = updated.checked;
+          updateProgress();
+          updateSubtitle();
+          updateSidebarCount();
+        } catch {
+          // Revert on failure
+          item.checked = !item.checked;
+          renderItems();
+          showToast("Failed to update item");
+        }
+      }
+
+      // ══════════════════════════════════════════════════════════
+      // REMOVE ITEM
+      // ══════════════════════════════════════════════════════════
+      function removeItem(id, li) {
+        (async () => {
+          try {
+            await API.delete(`/lists/${state.activeListId}/items/${id}`);
+            state.activeItems = state.activeItems.filter((i) => i.id !== id);
+            renderItems();
+          } catch {
+            showToast("Failed to delete item");
+          }
+        })();
+      }
+
+      // ══════════════════════════════════════════════════════════
+      // ADD ITEM
+      // ══════════════════════════════════════════════════════════
+      document
+        .getElementById("add-item-form")
+        .addEventListener("submit", async (e) => {
+          e.preventDefault();
+          const name = $newInput.value.trim();
+          if (!name || !state.activeListId) return;
+          const $btn = document.getElementById("btn-add-item");
+          $btn.disabled = true;
+          try {
+            const item = await API.post(`/lists/${state.activeListId}/items`, {
+              name,
+              qty: $newQty.value.trim(),
+            });
+            state.activeItems.unshift(item);
+            renderItems();
+            $newInput.value = "";
+            $newQty.value = "";
+            $newInput.focus();
+          } catch {
+            showToast("Failed to add item");
+          } finally {
+            $btn.disabled = false;
+          }
+        });
+
+      // ══════════════════════════════════════════════════════════
+      // CLEAR CHECKED
+      // ══════════════════════════════════════════════════════════
+      document
+        .getElementById("btn-clear-done")
+        .addEventListener("click", async () => {
+          if (!state.activeListId) return;
+          const before = state.activeItems.length;
+          try {
+            await API.delete(`/lists/${state.activeListId}/items/checked`);
+            state.activeItems = state.activeItems.filter((i) => !i.checked);
+            renderItems();
+            const removed = before - state.activeItems.length;
+            if (removed > 0)
+              showToast(
+                `Removed ${removed} bought item${removed === 1 ? "" : "s"}`,
+              );
+          } catch {
+            showToast("Failed to clear bought items");
+          }
+        });
+
+      // ══════════════════════════════════════════════════════════
+      // HELPERS: PROGRESS, SUBTITLE, SIDEBAR COUNT
+      // ══════════════════════════════════════════════════════════
+      function updateProgress() {
+        const total = state.activeItems.length;
+        const done = state.activeItems.filter((i) => i.checked).length;
+        $progressBar.style.width =
+          (total === 0 ? 0 : Math.round((done / total) * 100)) + "%";
+      }
+
+      function updateSubtitle() {
+        const total = state.activeItems.length;
+        const done = state.activeItems.filter((i) => i.checked).length;
+        if (total === 0)
+          $subtitle.textContent = "List is empty — add items below";
+        else if (done === total)
+          $subtitle.textContent = `Everything bought! 🎉 (${total} item${total === 1 ? "" : "s"})`;
+        else $subtitle.textContent = `Bought: ${done} of ${total}`;
+      }
+
+      function updateSidebarCount() {
+        const list = state.lists.find((l) => l.id === state.activeListId);
+        if (!list) return;
+        list.total = state.activeItems.length;
+        list.done = state.activeItems.filter((i) => i.checked).length;
+        const el = $listsContainer.querySelector(
+          `[data-id="${list.id}"] .list-count`,
+        );
+        if (el) {
+          el.textContent =
+            list.total === 0 ? "Empty" : `${list.done} / ${list.total} bought`;
+        }
+      }
+
+      // ══════════════════════════════════════════════════════════
+      // MODAL (new list)
+      // ══════════════════════════════════════════════════════════
+      const EMOJIS = [
+        "🛒",
+        "🏪",
+        "🥩",
+        "🍎",
+        "🥦",
+        "🧴",
+        "💊",
+        "🚿",
+        "🧹",
+        "🐾",
+        "🎁",
+        "📦",
+      ];
+      let selectedEmoji = EMOJIS[0];
+
+      EMOJIS.forEach((e) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "emoji-btn" + (e === selectedEmoji ? " selected" : "");
+        btn.textContent = e;
+        btn.addEventListener("click", () => {
+          selectedEmoji = e;
+          document
+            .querySelectorAll(".emoji-btn")
+            .forEach((b) => b.classList.remove("selected"));
+          btn.classList.add("selected");
+        });
+        $emojiRow.appendChild(btn);
+      });
+
+      function openModal() {
+        $modalInput.value = "";
+        $overlay.classList.add("visible");
+        setTimeout(() => $modalInput.focus(), 150);
+      }
+
+      function closeModal() {
+        $overlay.classList.remove("visible");
+      }
+
+      document
+        .getElementById("btn-new-list")
+        .addEventListener("click", openModal);
+      document
+        .getElementById("btn-modal-cancel")
+        .addEventListener("click", closeModal);
+      $overlay.addEventListener("click", (e) => {
+        if (e.target === $overlay) closeModal();
+      });
+      $modalInput.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") confirmCreateList();
+      });
+      document
+        .getElementById("btn-modal-confirm")
+        .addEventListener("click", confirmCreateList);
+
+      async function confirmCreateList() {
+        const name = $modalInput.value.trim() || "Shopping List";
+        const $btn = document.getElementById("btn-modal-confirm");
+        $btn.disabled = true;
+        $btn.innerHTML = '<span class="spinner"></span>';
+        try {
+          const list = await API.post("/lists", { name, emoji: selectedEmoji });
+          state.lists.unshift(list);
+          renderSidebar();
+          await selectList(list.id);
+          closeModal();
+          showToast(`List "${name}" created`);
+        } catch {
+          showToast("Failed to create list");
+        } finally {
+          $btn.disabled = false;
+          $btn.textContent = "Create";
+        }
+      }
+
+      // ══════════════════════════════════════════════════════════
+      // KEYBOARD SHORTCUTS
+      // ══════════════════════════════════════════════════════════
+      document.addEventListener("keydown", (e) => {
+        if ((e.ctrlKey || e.metaKey) && e.key === "n") {
+          e.preventDefault();
+          openModal();
+        }
+        if (e.key === "Escape") closeModal();
+      });
+
+      // ══════════════════════════════════════════════════════════
+      // UTILITIES
+      // ══════════════════════════════════════════════════════════
+      function esc(str) {
+        return String(str)
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;");
+      }
+
+      function debounce(fn, ms) {
+        let t;
+        return (...args) => {
+          clearTimeout(t);
+          t = setTimeout(() => fn(...args), ms);
+        };
+      }
+
+      // ══════════════════════════════════════════════════════════
+      // BOOT
+      // ══════════════════════════════════════════════════════════
+      init();
+    </script>
+  </body>
+</html>
